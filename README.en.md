@@ -2,7 +2,7 @@
 
 [Türkçe](README.md)
 
-A companion app that does what the Google Play version of [DroidServer](https://github.com/kasimtmc/droidserver) may
+A companion app that does what the Google Play version of [DroidServer](https://plyground.org/droidserver/) may
 not do: **send SMS automatically** (login codes, alerts, automations) and **run containers** (Docker images, without
 root).
 

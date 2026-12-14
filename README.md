@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-[DroidServer](https://github.com/kasimtmc/droidserver)'ın Google Play sürümünde bulunmayan işleri yapan eşlik uygulaması:
+[DroidServer](https://plyground.org/droidserver/)'ın Google Play sürümünde bulunmayan işleri yapan eşlik uygulaması:
 **otomatik SMS gönderme** (giriş kodları, uyarılar, otomasyonlar) ve **container çalıştırma** (Docker imajları, root
 gerekmeden).
 
