@@ -46,7 +46,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon -PappVersion=${{ steps.v.outputs.version }} :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+        run: ./gradlew --no-daemon -PappVersion=${{ steps.v.outputs.version }} :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 
       - name: APK, imza denetimi ve özet
         run: |
