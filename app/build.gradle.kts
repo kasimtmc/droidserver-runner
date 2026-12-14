@@ -1,5 +1,7 @@
+import javax.inject.Inject
+
 // Sürüm: `-PappVersion=1.2.3` (yayın iş akışı etiketten verir); versionCode DroidServer'daki gibi türetilir.
-val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.1.0"
+val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.2.0"
 
 fun versionCodeOf(version: String): Int {
     val m = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z]*\.?(\d+)?)?$""").matchEntire(version)
@@ -20,6 +22,40 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/**
+ * Container çalıştırıcısı PRoot (Faz 26): Termux sürümü + DroidServer ağ eklentisi, NDK ile kaynaktan derlenir
+ * (`native/build-proot.sh`; kaynaklar sabit sürüm ve sha256'yla). Çıktı APK'ya `lib*.so` olarak girer, kurulumda
+ * uygulamanın kitaplık klasörüne açılır ve oradan çalıştırılır.
+ */
+abstract class BuildProot : DefaultTask() {
+    @get:InputFiles
+    abstract val sources: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun build() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        exec.exec { commandLine(sources.files.first { it.name == "build-proot.sh" }.absolutePath, out.absolutePath) }
+    }
+}
+
+val buildProot = tasks.register<BuildProot>("buildProot") {
+    sources.from(rootProject.files("native/build-proot.sh", "native/ds-net.patch", "native/talloc-replace.h"))
+    outputDir.set(layout.buildDirectory.dir("generated/proot/jniLibs"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildProot, BuildProot::outputDir)
+    }
+}
+
 android {
     namespace = "com.plyg.droidserver.runner"
     compileSdk = 37
@@ -33,7 +69,13 @@ android {
         targetSdk = 28
         versionCode = versionCodeOf(appVersion)
         versionName = appVersion
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // PRoot yalnızca arm64 için derlenir (bkz. BuildProot). ABI süzülmez: diğer telefonlarda da kurulur, SMS çalışır,
+        // container seçeneği görünmez (Runner.containers()).
     }
+
+    // PRoot ve yükleyicisi kurulumda diske açılmalı: süreç olarak çalıştırılırlar.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     signingConfigs {
         if (releaseKeystore != null) {
@@ -87,4 +129,6 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

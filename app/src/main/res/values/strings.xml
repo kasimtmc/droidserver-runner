@@ -29,4 +29,10 @@
     <string name="err_no_permission">DroidServer Runner has no SMS permission (open Runner and grant it)</string>
     <string name="err_empty">Number or message is empty</string>
     <string name="err_untrusted">%1$s is not signed with DroidServer\'s key</string>
+    <string name="err_abi">Containers need a 64-bit ARM (arm64) phone</string>
+    <string name="channel_containers">Running containers</string>
+    <plurals name="containers_running">
+        <item quantity="one">%d container running</item>
+        <item quantity="other">%d containers running</item>
+    </plurals>
 </resources>

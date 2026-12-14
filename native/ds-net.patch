@@ -1,0 +1,302 @@
+diff --git a/src/GNUmakefile b/src/GNUmakefile
+index 687e659..c374a16 100644
+--- a/src/GNUmakefile
++++ b/src/GNUmakefile
+@@ -83,6 +83,7 @@ OBJECTS += \
+ 	extension/hidden_files/hidden_files.o \
+ 	extension/mountinfo/mountinfo.o \
+ 	extension/port_switch/port_switch.o \
++	extension/ds_net/ds_net.o \
+ 	extension/sysvipc/sysvipc.o \
+ 	extension/sysvipc/sysvipc_msg.o \
+ 	extension/sysvipc/sysvipc_sem.o \
+diff --git a/src/cli/proot.c b/src/cli/proot.c
+index 9e91e7c..42d49fd 100644
+--- a/src/cli/proot.c
++++ b/src/cli/proot.c
+@@ -337,6 +337,12 @@ static int handle_option_p(Tracee *tracee, const Cli *cli UNUSED, const char *va
+         return 0;
+ }
+ 
++static int handle_option_ds_net(Tracee *tracee, const Cli *cli UNUSED, const char *value UNUSED)
++{
++        (void) initialize_extension(tracee, ds_net_callback, NULL);
++        return 0;
++}
++
+ /**
+  * Initialize @tracee->qemu.
+  */
+diff --git a/src/cli/proot.h b/src/cli/proot.h
+index d7abd43..65b16f3 100644
+--- a/src/cli/proot.h
++++ b/src/cli/proot.h
+@@ -69,6 +69,7 @@ static int handle_option_kill_on_exit(Tracee *tracee, const Cli *cli, const char
+ static int handle_option_L(Tracee *tracee, const Cli *cli, const char *value);
+ static int handle_option_H(Tracee *tracee, const Cli *cli, const char *value);
+ static int handle_option_p(Tracee *tracee, const Cli *cli, const char *value);
++static int handle_option_ds_net(Tracee *tracee, const Cli *cli, const char *value);
+ 
+ static int pre_initialize_bindings(Tracee *, const Cli *, size_t, char *const *, size_t);
+ static int post_initialize_exe(Tracee *, const Cli *, size_t, char *const *, size_t);
+@@ -280,6 +281,14 @@ Copyright (C) 2015 STMicroelectronics, licensed under GPL v2 or later.",
+           .description = "Modify bindings to protected ports to use a higher port number.",
+           .detail = "",
+         },
++        { .class = "Extension options",
++          .arguments = {
++                { .name = "--ds-net", .separator = '\0', .value = NULL },
++                { .name = NULL, .separator = '\0', .value = NULL } },
++          .handler = handle_option_ds_net,
++          .description = "DroidServer: force bind() to loopback and remap ports from DS_PORT_MAP.",
++          .detail = "",
++        },
+         { .class = "Extension options",
+           .arguments = {
+                 { .name = "-L", .separator = '\0', .value = NULL },
+diff --git a/src/extension/ashmem_memfd/ashmem_memfd.c b/src/extension/ashmem_memfd/ashmem_memfd.c
+index b215af8..ca25d5d 100644
+--- a/src/extension/ashmem_memfd/ashmem_memfd.c
++++ b/src/extension/ashmem_memfd/ashmem_memfd.c
+@@ -1,5 +1,6 @@
+ #if defined(__ANDROID__) || defined(__BIONIC__)
+ 
++#include <string.h>
+ #include <stdlib.h>
+ #include <signal.h>
+ #include <unistd.h>
+diff --git a/src/extension/ds_net/ds_net.c b/src/extension/ds_net/ds_net.c
+new file mode 100644
+index 0000000..5c4e6d5
+--- /dev/null
++++ b/src/extension/ds_net/ds_net.c
+@@ -0,0 +1,217 @@
++/* DroidServer Runner ağ eklentisi (--ds-net).
++ *
++ * Container süreçleri yalnızca DroidServer üzerinden, onun erişim denetiminden geçerek erişilebilir olmalı:
++ *  - bind() (port 0 dışında): adres ne olursa olsun yerel döngüye çevrilir (0.0.0.0 / LAN adresi -> 127.0.0.1, [::] -> [::1],
++ *    ::ffff:x -> ::ffff:127.0.0.1). Böylece container yerel ağda doğrudan dinleyemez.
++ *    [::] önce ::ffff:127.0.0.1 olur: çift yığınlı soket (Node.js, busybox) 127.0.0.1'den de erişilebilir kalır.
++ *    Soket yalnızca IPv6 ise (IPV6_V6ONLY, örn. nginx) çekirdek EINVAL döner; bind [::1] ile yeniden yapılır.
++ *    Sınır: port 0'a bağlanıp sonra dinleyen (rastgele portlu) sunucular yerel ağa açık kalır; bu nadirdir ve
++ *    DroidServer'ın port eşlemesiyle zaten kullanılamaz.
++ *  - DS_PORT_MAP="80:18080,443:18443": container içindeki port (soldaki) telefondaki porta (sağdaki) çevrilir;
++ *    bind() ve yerel döngüye yapılan connect()/sendto() için. 1024 altı portlar root olmadan açılamadığı için gerekir.
++ *
++ * Yalnızca socketcall kullanmayan mimariler (arm64, x86_64) için yazıldı. Lisans: GPL-2.0-or-later (PRoot gibi).
++ */
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "extension/extension.h"
++#include "tracee/tracee.h"
++#include "tracee/mem.h"
++#include "syscall/sysnum.h"
++#include "syscall/chain.h"
++#include <errno.h>
++
++#define DS_MAX_PORTS 64
++
++static int ds_port_count = 0;
++static uint16_t ds_port_from[DS_MAX_PORTS];
++static uint16_t ds_port_to[DS_MAX_PORTS];
++
++static void ds_parse_port_map(void)
++{
++	const char *spec = getenv("DS_PORT_MAP");
++	if (spec == NULL)
++		return;
++	while (*spec != '\0' && ds_port_count < DS_MAX_PORTS) {
++		char *end;
++		long from = strtol(spec, &end, 10);
++		if (*end != ':')
++			return;
++		long to = strtol(end + 1, &end, 10);
++		if (from > 0 && from < 65536 && to > 0 && to < 65536) {
++			ds_port_from[ds_port_count] = (uint16_t) from;
++			ds_port_to[ds_port_count] = (uint16_t) to;
++			ds_port_count++;
++		}
++		if (*end != ',')
++			return;
++		spec = end + 1;
++	}
++}
++
++/* Ağ bayt sırasındaki portu eşlemeye göre çevirir; eşleme yoksa aynen döner. */
++static uint16_t ds_map_port(uint16_t net_port)
++{
++	uint16_t port = ntohs(net_port);
++	for (int i = 0; i < ds_port_count; i++)
++		if (ds_port_from[i] == port)
++			return htons(ds_port_to[i]);
++	return net_port;
++}
++
++static bool ds_is_v4_loopback(const struct in_addr *a)
++{
++	return (ntohl(a->s_addr) >> 24) == 127;
++}
++
++static bool ds_is_v6_loopback(const struct in6_addr *a)
++{
++	if (IN6_IS_ADDR_LOOPBACK(a))
++		return true;
++	return IN6_IS_ADDR_V4MAPPED(a) && a->s6_addr[12] == 127;
++}
++
++/* Bu tracee'nin son bind()'ında [::] -> ::ffff:127.0.0.1 yapıldı mı (EINVAL'de [::1] ile yeniden denemek için). */
++struct ds_state {
++	bool mapped_any;
++};
++
++/* addr_reg: sockaddr işaretçisinin, len_reg: uzunluğunun bulunduğu argüman. Döner: [::] v4 eşlemeli yapıldıysa true. */
++static bool ds_rewrite(Tracee *tracee, Reg addr_reg, Reg len_reg, bool is_bind)
++{
++	word_t address = peek_reg(tracee, CURRENT, addr_reg);
++	word_t length = peek_reg(tracee, CURRENT, len_reg);
++	struct sockaddr_storage sa;
++
++	bool mapped_any = false;
++
++	if (address == 0 || length < sizeof(sa_family_t) || length > sizeof(sa))
++		return false;
++	memset(&sa, 0, sizeof(sa));
++	if (read_data(tracee, &sa, address, length) < 0)
++		return false;
++
++	if (sa.ss_family == AF_INET && length >= sizeof(struct sockaddr_in)) {
++		struct sockaddr_in *in = (struct sockaddr_in *) &sa;
++		/* Port 0: istemci soketi (örn. DNS çözümleyici gönderim öncesi bağlar); dokunulmaz. */
++		if (is_bind && in->sin_port == 0)
++			return false;
++		if (is_bind) {
++			if (!ds_is_v4_loopback(&in->sin_addr))
++				in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++		} else if (!ds_is_v4_loopback(&in->sin_addr)) {
++			return false;
++		}
++		in->sin_port = ds_map_port(in->sin_port);
++		(void) write_data(tracee, address, in, sizeof(*in));
++	} else if (sa.ss_family == AF_INET6 && length >= sizeof(struct sockaddr_in6)) {
++		struct sockaddr_in6 *in6 = (struct sockaddr_in6 *) &sa;
++		if (is_bind && in6->sin6_port == 0)
++			return false;
++		if (is_bind) {
++			if (IN6_IS_ADDR_V4MAPPED(&in6->sin6_addr)) {
++				if (!ds_is_v6_loopback(&in6->sin6_addr)) {
++					in6->sin6_addr.s6_addr[12] = 127;
++					in6->sin6_addr.s6_addr[13] = 0;
++					in6->sin6_addr.s6_addr[14] = 0;
++					in6->sin6_addr.s6_addr[15] = 1;
++				}
++			} else if (IN6_IS_ADDR_UNSPECIFIED(&in6->sin6_addr)) {
++				static const uint8_t v4_loopback[16] = { 0,0,0,0, 0,0,0,0, 0,0,0xff,0xff, 127,0,0,1 };
++				memcpy(in6->sin6_addr.s6_addr, v4_loopback, sizeof(v4_loopback));
++				in6->sin6_scope_id = 0;
++				mapped_any = true;
++			} else if (!IN6_IS_ADDR_LOOPBACK(&in6->sin6_addr)) {
++				in6->sin6_addr = in6addr_loopback;
++				in6->sin6_scope_id = 0;
++			}
++		} else if (!ds_is_v6_loopback(&in6->sin6_addr)) {
++			return false;
++		}
++		in6->sin6_port = ds_map_port(in6->sin6_port);
++		(void) write_data(tracee, address, in6, sizeof(*in6));
++	}
++	return mapped_any;
++}
++
++/* [::] -> ::ffff:127.0.0.1 bind'ı EINVAL verdiyse (yalnızca IPv6 soket) adresi [::1] yapıp bind'ı yeniden yapar. */
++static void ds_retry_v6only(Tracee *tracee)
++{
++	word_t address = peek_reg(tracee, ORIGINAL, SYSARG_2);
++	struct sockaddr_in6 in6;
++
++	if ((int) peek_reg(tracee, CURRENT, SYSARG_RESULT) != -EINVAL || has_chained_syscalls(tracee))
++		return;
++	if (read_data(tracee, &in6, address, sizeof(in6)) < 0 || in6.sin6_family != AF_INET6)
++		return;
++	in6.sin6_addr = in6addr_loopback;
++	if (write_data(tracee, address, &in6, sizeof(in6)) < 0)
++		return;
++	(void) restart_original_syscall(tracee);
++}
++
++int ds_net_callback(Extension *extension, ExtensionEvent event, intptr_t data1 UNUSED, intptr_t data2 UNUSED)
++{
++	switch (event) {
++	case INITIALIZATION: {
++		static FilteredSysnum filtered_sysnums[] = {
++			{ PR_bind, FILTER_SYSEXIT },
++			{ PR_connect, 0 },
++			{ PR_sendto, 0 },
++			FILTERED_SYSNUM_END
++		};
++		extension->filtered_sysnums = filtered_sysnums;
++		extension->config = talloc_zero(extension, struct ds_state);
++		if (extension->config == NULL)
++			return -1;
++		if (ds_port_count == 0)
++			ds_parse_port_map();
++		return 0;
++	}
++
++	case INHERIT_PARENT: /* Her süreç kendi durumunu alır (INHERIT_CHILD). */
++		return 1;
++
++	case INHERIT_CHILD: {
++		extension->config = talloc_zero(extension, struct ds_state);
++		return extension->config == NULL ? -1 : 0;
++	}
++
++	case SYSCALL_EXIT_END: {
++		Tracee *tracee = TRACEE(extension);
++		struct ds_state *state = talloc_get_type_abort(extension->config, struct ds_state);
++		if (get_sysnum(tracee, ORIGINAL) == PR_bind && state->mapped_any) {
++			state->mapped_any = false;
++			ds_retry_v6only(tracee);
++		}
++		return 0;
++	}
++
++	case SYSCALL_ENTER_END: {
++		Tracee *tracee = TRACEE(extension);
++		switch (get_sysnum(tracee, ORIGINAL)) {
++		case PR_bind: {
++			struct ds_state *state = talloc_get_type_abort(extension->config, struct ds_state);
++			state->mapped_any = ds_rewrite(tracee, SYSARG_2, SYSARG_3, true);
++			return 0;
++		}
++		case PR_connect:
++			(void) ds_rewrite(tracee, SYSARG_2, SYSARG_3, false);
++			return 0;
++		case PR_sendto:
++			(void) ds_rewrite(tracee, SYSARG_5, SYSARG_6, false);
++			return 0;
++		default:
++			return 0;
++		}
++	}
++
++	default:
++		return 0;
++	}
++}
+diff --git a/src/extension/extension.h b/src/extension/extension.h
+index 32fd087..ed2316f 100644
+--- a/src/extension/extension.h
++++ b/src/extension/extension.h
+@@ -247,6 +247,7 @@ extern int kompat_callback(Extension *extension, ExtensionEvent event, intptr_t
+ extern int fake_id0_callback(Extension *extension, ExtensionEvent event, intptr_t d1, intptr_t d2);
+ extern int hidden_files_callback(Extension *extension, ExtensionEvent event, intptr_t d1, intptr_t d2);
+ extern int port_switch_callback(Extension *extension, ExtensionEvent event, intptr_t d1, intptr_t d2);
++extern int ds_net_callback(Extension *extension, ExtensionEvent event, intptr_t d1, intptr_t d2);
+ extern int link2symlink_callback(Extension *extension, ExtensionEvent event, intptr_t d1, intptr_t d2);
+ extern int fix_symlink_size_callback(Extension *extension, ExtensionEvent event, intptr_t d1, intptr_t d2);
+ #if defined(__ANDROID__) || defined(__BIONIC__)

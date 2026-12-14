@@ -1,15 +1,19 @@
-// DroidServer ↔ DroidServer Runner protokolü. Bu dosya iki depoda AYNI tutulur
-// (droidserver: app/src/main/aidl/..., droidserver-runner: app/src/main/aidl/...).
-// Yalnızca yeni yöntem eklenir (sona); var olanlar değişmez, sürüm `protocol` alanıyla bildirilir.
 package com.plyg.droidserver.runner;
 
+/**
+ * DroidServer ↔ DroidServer Runner protokolü. İki depoda aynı tutulur; yöntemler yalnızca sona eklenir, sürüm
+ * hello()'nun döndürdüğü `protocol` alanıyla bildirilir.
+ */
 interface IRunner {
-    /**
-     * El sıkışma. clientProtocol: DroidServer'ın protokol sürümü. JSON döner:
-     * {"protocol":1,"version":"0.1.0","capabilities":["sms"],"sms":{"permission":true,"telephony":true}}
-     */
+    /** Runner bilgisi (JSON): protocol, version, capabilities, sms, container. */
     String hello(int clientProtocol);
 
-    /** SMS gönderir (uzunsa parçalara bölünür). Boş dize: gönderildi; aksi hata iletisi. */
+    /** Boş dize: gönderildi; aksi hata iletisi. */
     String sendSms(String to, String text);
+
+    /**
+     * Container işlemleri (protokol 2): op = pull, run, read, write, signal, list, removeImage, removeData.
+     * args ve dönüş JSON; hata: {"error": "..."}. owner: çağıranın bağlayıcısı; ölürse başlattığı container'lar durur.
+     */
+    String container(String op, String args, IBinder owner);
 }

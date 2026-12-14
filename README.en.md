@@ -3,8 +3,8 @@
 [Türkçe](README.md)
 
 A companion app that does what the Google Play version of [DroidServer](https://github.com/kasimtmc/droidserver) may
-not do: **send SMS automatically** (login codes, alerts, automations). Running containers (Docker images) will come here
-in later versions.
+not do: **send SMS automatically** (login codes, alerts, automations) and **run containers** (Docker images, without
+root).
 
 Runner does nothing on its own. It only serves DroidServer on the same phone.
 
@@ -29,6 +29,27 @@ for users who choose to install apps from outside Play.
 - Who may send, when and how many SMS per day is decided in DroidServer (daily limit, audit log). Runner only sends; it
   does not store numbers or message texts. Its screen shows only the number of SMS sent and the last error.
 - It goes online only when you tap "Check for updates", to learn the latest version on GitHub.
+
+## Containers
+
+In DroidServer, choose Apps → **+** → How it runs: **Container** and enter an image name (e.g. `nginx:alpine`); the image
+is downloaded and run in Runner. Publishing, HTTPS, access rules and the firewall stay in DroidServer; see DroidServer's
+README (Your own apps → Container) for details.
+
+- **No root needed.** The image runs in its own root directory with [PRoot](https://proot-me.github.io). PRoot is built
+  from [Termux's version](https://github.com/termux/proot) plus a small network extension for DroidServer
+  ([`native/`](native)).
+- **Downloads.** From public registries (Docker Hub, GHCR, Quay…), arm64 images only. Every layer is verified with
+  sha256; when layers are unpacked, entries that write outside the root directory, setuid bits and device files are not
+  applied.
+- **Network.** Every port the container listens on is rewritten to `127.0.0.1`: it can't open its own port on the local
+  network and is reachable only through DroidServer. Internet and DNS work.
+- **Lifetime.** DroidServer starts and stops containers; if DroidServer exits or crashes, Runner stops the containers it
+  started. While they run, the notification shows "N containers running".
+- **Limitations.** PRoot traces system calls, so it is slow. Images that need root or kernel features (systemd,
+  iptables, FUSE) don't work. arm64 phones only; on other phones Runner is used for SMS only.
+- **Data.** Images, root directories and volumes are kept in Runner's own folder. Deleting the app in DroidServer deletes
+  its root directory and volumes too. Uninstalling Runner deletes all of them.
 
 ## Installation
 
@@ -56,7 +77,9 @@ through it, otherwise through the built-in path. You will be told in the app and
 
 - Protocol: [`IRunner.aidl`](app/src/main/aidl/com/plyg/droidserver/runner/IRunner.aidl), kept identical to the copy in the
   DroidServer repository; methods are only appended, the version is reported in the `protocol` field.
-- Build: `./gradlew :app:assembleDebug`. The debug build is signed with Android Studio's debug key and only matches
+- Build: `./gradlew :app:assembleDebug`. Needs NDK 29.0.14206865; the PRoot and talloc sources are downloaded at pinned
+  versions with sha256 checks into `native/.cache` (`native/build-proot.sh`). The layer extraction security tests run on a
+  phone: `./gradlew :app:connectedDebugAndroidTest`. The debug build is signed with Android Studio's debug key and only matches
   DroidServer's debug build (`com.plyg.droidserver.debug`).
 - Releasing: pushing a `v<version>` tag (e.g. `v0.1.0`) makes the workflow upload the signed APK and its sha256 to
   Releases. The repository needs the same secrets as DroidServer: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,

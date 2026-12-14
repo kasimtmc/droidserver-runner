@@ -3,8 +3,8 @@
 [English](README.en.md)
 
 [DroidServer](https://github.com/kasimtmc/droidserver)'ın Google Play sürümünde bulunmayan işleri yapan eşlik uygulaması:
-**otomatik SMS gönderme** (giriş kodları, uyarılar, otomasyonlar). Container çalıştırma (Docker imajları) da sonraki
-sürümlerde buraya gelecek.
+**otomatik SMS gönderme** (giriş kodları, uyarılar, otomasyonlar) ve **container çalıştırma** (Docker imajları, root
+gerekmeden).
 
 Runner tek başına bir şey yapmaz. Yalnızca aynı telefondaki DroidServer'a hizmet verir.
 
@@ -29,6 +29,26 @@ Play dışından kurmayı kendisi seçen kullanıcılar içindir.
 - Kimin, ne zaman, günde kaç SMS gönderebileceği DroidServer'da belirlenir (günlük sınır, denetim kaydı). Runner yalnızca
   gönderir; numaraları ve mesaj metinlerini saklamaz. Ekranında yalnızca gönderilen SMS sayısı ve son hata görünür.
 - İnternete yalnızca "Güncellemeleri denetle"ye bastığınızda, GitHub'daki son sürümü öğrenmek için çıkar.
+
+## Container'lar
+
+DroidServer'da Uygulamalar → **+** → Nasıl çalışsın: **Container** seçilip bir imaj adı (örn. `nginx:alpine`) verilince
+imaj Runner'da indirilir ve çalıştırılır. Yayın, HTTPS, erişim kuralları ve güvenlik duvarı DroidServer'dadır; ayrıntılar
+DroidServer'ın README'sinde (Kendi uygulamalarınız → Container).
+
+- **Root gerekmez.** İmaj [PRoot](https://proot-me.github.io) ile kendi kök dizininde çalışır. PRoot [Termux'un
+  sürümünden](https://github.com/termux/proot) derlenir; DroidServer için küçük bir ağ eklentisi eklenir
+  ([`native/`](native)).
+- **İndirme.** Herkese açık kayıt defterlerinden (Docker Hub, GHCR, Quay…), yalnızca arm64 imajları. Her katman sha256 ile
+  doğrulanır; katmanlar açılırken kök dizinin dışına yazan, setuid ve aygıt dosyası girdileri uygulanmaz.
+- **Ağ.** Container'ın dinlediği her port `127.0.0.1`'e çevrilir: yerel ağa kendi portunu açamaz, dışarıya yalnızca
+  DroidServer üzerinden ulaşılır. İnternet ve DNS çalışır.
+- **Yaşam süresi.** Container'ları DroidServer başlatır ve durdurur; DroidServer kapanırsa ya da çökerse Runner başlattığı
+  container'ları durdurur. Çalışırken bildirimde "N container çalışıyor" görünür.
+- **Kısıtlar.** PRoot sistem çağrılarını izlediği için yavaştır. Root ya da çekirdek özelliği isteyen imajlar (systemd,
+  iptables, FUSE) çalışmaz. Yalnızca arm64 telefonlarda; diğerlerinde Runner yalnızca SMS için kullanılır.
+- **Veri.** İmajlar, kök dizinler ve birimler Runner'ın kendi klasöründedir. Uygulama DroidServer'da silinince kök dizini
+  ve birimleri de silinir. Runner kaldırılırsa hepsi silinir.
 
 ## Kurulum
 
@@ -56,7 +76,9 @@ Kaldırma yapılmadan önce uygulamada ve sürüm notunda haber verilecek.
 
 - Protokol: [`IRunner.aidl`](app/src/main/aidl/com/plyg/droidserver/runner/IRunner.aidl). DroidServer deposundaki kopyasıyla
   aynı tutulur; yalnızca sona yöntem eklenir, sürüm `protocol` alanıyla bildirilir.
-- Derleme: `./gradlew :app:assembleDebug`. Debug derlemesi Android Studio'nun debug anahtarıyla imzalanır ve yalnızca
+- Derleme: `./gradlew :app:assembleDebug`. NDK 29.0.14206865 gerekir; PRoot ve talloc kaynakları sabit sürümleriyle ve
+  sha256 denetimiyle `native/.cache`'e indirilir (`native/build-proot.sh`). Katman açmanın güvenlik testleri telefonda
+  çalışır: `./gradlew :app:connectedDebugAndroidTest`. Debug derlemesi Android Studio'nun debug anahtarıyla imzalanır ve yalnızca
   DroidServer'ın debug derlemesiyle (`com.plyg.droidserver.debug`) eşleşir.
 - Sürüm yayınlama: `v<sürüm>` etiketi (örn. `v0.1.0`) gönderilince iş akışı imzalı APK'yı ve sha256'sını Sürümler'e
   yükler. Depoda DroidServer'la aynı secret'lar gerekir: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,

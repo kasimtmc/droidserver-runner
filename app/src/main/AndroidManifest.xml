@@ -4,8 +4,12 @@
 
     <!-- Otomatik SMS: DroidServer'ın giriş kodları, uyarıları ve otomasyonları için. Play'deki DroidServer bu izni istemez. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
-    <!-- Yalnızca "Güncellemeleri denetle" (GitHub'daki son sürüm). -->
+    <!-- Container imajlarını çekmek, container'ların ağı ve "Güncellemeleri denetle" (GitHub'daki son sürüm). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Container'lara telefonun DNS sunucularını vermek için. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Container çalışırken Runner'ın kapatılmaması için. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>
@@ -26,6 +30,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service android:name=".ContainerService" android:exported="false" />
 
         <!-- DroidServer buraya bağlanır. Dışa açık ama her çağrıda arayanın imzası denetlenir (RunnerService). -->
         <service android:name=".RunnerService" android:exported="true" tools:ignore="ExportedService">

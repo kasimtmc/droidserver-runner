@@ -2,6 +2,7 @@ package com.plyg.droidserver.runner
 
 import android.Manifest
 import android.content.Context
+import com.plyg.droidserver.runner.container.Engine
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
@@ -13,7 +14,7 @@ import org.json.JSONObject
 /** Runner'ın işleri: arayan denetimi, el sıkışma bilgisi ve SMS gönderme. Sınırlar ve denetim kaydı DroidServer'dadır. */
 object Runner {
     /** Protokol sürümü; IRunner.aidl'e yöntem eklendikçe artar. */
-    const val PROTOCOL = 1
+    const val PROTOCOL = 2
 
     /** DroidServer'ın paketleri (Play/GitHub ve debug). */
     val CLIENTS = listOf("com.plyg.droidserver", "com.plyg.droidserver.debug")
@@ -29,8 +30,14 @@ object Runner {
     fun info(context: Context): JSONObject = JSONObject()
         .put("protocol", PROTOCOL)
         .put("version", BuildConfig.VERSION_NAME)
-        .put("capabilities", JSONArray().put("sms"))
+        .put("capabilities", JSONArray().put("sms").apply { if (containers(context)) put("container") })
         .put("sms", JSONObject().put("permission", smsPermission(context)).put("telephony", telephony(context)))
+        .put("container", JSONObject().put("supported", containers(context)).put("running", Engine.get(context).activeCount()))
+
+    /** Container çalıştırıcısı (PRoot) yalnızca arm64 için derlenir. */
+    /** PRoot yalnızca arm64 için var; APK başka ABI ile kurulduysa (örn. x86 emülatör) dosya da yoktur. */
+    fun containers(context: Context): Boolean =
+        "arm64-v8a" in Build.SUPPORTED_ABIS && java.io.File(context.applicationInfo.nativeLibraryDir, "libproot.so").exists()
 
     /** Boş dize: gönderildi; aksi hata iletisi (cihazın dilinde). */
     fun sendSms(context: Context, to: String, text: String): String {
