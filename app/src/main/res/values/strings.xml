@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">DroidServer Runner</string>
+    <string name="version">Version %1$s</string>
+    <string name="intro">Does for DroidServer what the Play version may not do: sends SMS automatically. Containers will follow. Runner only works with DroidServer signed with the same key.</string>
+    <string name="section_droidserver" translatable="false">DroidServer</string>
+    <string name="ds_missing">DroidServer is not installed on this phone.</string>
+    <string name="ds_ok">%1$s: connected (signature matches)</string>
+    <string name="ds_foreign">%1$s: signed with a different key, cannot connect</string>
+    <string name="section_sms">Automatic SMS</string>
+    <string name="sms_granted">SMS permission granted. DroidServer sends login codes, alerts and automation messages through Runner.</string>
+    <string name="sms_missing">SMS permission is not granted yet.</string>
+    <string name="sms_grant">Grant SMS permission</string>
+    <string name="sms_restricted">If no permission window appeared or the permission is greyed out: Android restricts sensitive permissions for apps installed outside Play. Open Settings → Apps → DroidServer Runner → ⋮ → Allow restricted settings, then grant SMS. With Android\'s Advanced Protection turned on, apps from outside Play cannot be installed at all.</string>
+    <string name="open_settings">Open app settings</string>
+    <string name="sent_none">No SMS sent yet.</string>
+    <string name="sent_count">%1$d SMS sent; last: %2$s</string>
+    <string name="last_error">Last error: %1$s</string>
+    <string name="sms_note">Limits, the audit log and who may send are managed in DroidServer. Runner does not store numbers or message texts.</string>
+    <string name="section_update">Updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_none">You have the latest version.</string>
+    <string name="update_available">New version: %1$s</string>
+    <string name="update_failed">Could not check: %1$s</string>
+    <string name="update_open">Open the release page</string>
+    <string name="open_repo">Runner on GitHub</string>
+    <string name="err_no_telephony">This device cannot send SMS</string>
+    <string name="err_no_permission">DroidServer Runner has no SMS permission (open Runner and grant it)</string>
+    <string name="err_empty">Number or message is empty</string>
+    <string name="err_untrusted">%1$s is not signed with DroidServer\'s key</string>
+</resources>

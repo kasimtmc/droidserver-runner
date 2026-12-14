@@ -1,0 +1,73 @@
+# DroidServer Runner
+
+[Türkçe](README.md)
+
+A companion app that does what the Google Play version of [DroidServer](https://github.com/kasimtmc/droidserver) may
+not do: **send SMS automatically** (login codes, alerts, automations). Running containers (Docker images) will come here
+in later versions.
+
+Runner does nothing on its own. It only serves DroidServer on the same phone.
+
+## Why aren't these in the Play version?
+
+- **SMS permission.** Google Play grants SMS permissions such as `SEND_SMS` only to the phone's default SMS app or to a
+  few narrow exceptions. Sending your own server's verification codes from the phone's SIM is not one of them. The Play
+  version of DroidServer therefore sends SMS through an SMS provider (Netgsm, İleti Merkezi, Twilio) or with your
+  confirmation for each message (tapping the notification opens your SMS app).
+- **Downloaded code and containers.** Play's rules do not allow an app to download and run executable code from outside
+  Play. Apps targeting current Android versions also cannot run programs they downloaded into their own folders. Running
+  Docker images hits both.
+
+These are Play's rules; DroidServer does not work around them. The Play version works fully without Runner. Runner is
+for users who choose to install apps from outside Play.
+
+## Security
+
+- Runner only serves apps **signed with the same key as DroidServer**. The caller's signature is checked on every
+  request; no other app can send SMS through Runner.
+- DroidServer, in turn, only connects to a Runner carrying its own signature, never to a look-alike app.
+- Who may send, when and how many SMS per day is decided in DroidServer (daily limit, audit log). Runner only sends; it
+  does not store numbers or message texts. Its screen shows only the number of SMS sent and the last error.
+- It goes online only when you tap "Check for updates", to learn the latest version on GitHub.
+
+## Installation
+
+1. Download `droidserver-runner-<version>.apk` from the
+   [Releases](https://github.com/kasimtmc/droidserver-runner/releases/latest) page. Optionally verify it with the `.sha256`
+   file next to it.
+2. Open the APK and install it. Android may ask you to allow your browser or file manager to "install unknown apps".
+3. Open Runner and tap **Grant SMS permission**.
+   - If no permission window appears or the permission is greyed out: Android 13 and later restrict sensitive
+     permissions for apps installed outside Play. Open **Settings → Apps → DroidServer Runner → ⋮ → Allow restricted
+     settings**, then grant it.
+4. In DroidServer choose **Wizard → General → Phone features → SMS → Direct (automatic)**. The Runner card on the home
+   screen should say "connected" and "SMS permission: yes".
+
+**Advanced Protection:** with Android 16's Advanced Protection mode on, apps from outside Play cannot be installed at
+all. Runner cannot be used then; DroidServer's SMS provider and confirmed sending keep working.
+
+## If you use DroidServer's GitHub version
+
+The built-in SMS sending of the GitHub version will be removed later and replaced by Runner, so that the Play and GitHub
+versions become the same. During the transition both work: if Runner is installed and has the permission, SMS goes
+through it, otherwise through the built-in path. You will be told in the app and the release notes before the removal.
+
+## Development
+
+- Protocol: [`IRunner.aidl`](app/src/main/aidl/com/plyg/droidserver/runner/IRunner.aidl), kept identical to the copy in the
+  DroidServer repository; methods are only appended, the version is reported in the `protocol` field.
+- Build: `./gradlew :app:assembleDebug`. The debug build is signed with Android Studio's debug key and only matches
+  DroidServer's debug build (`com.plyg.droidserver.debug`).
+- Releasing: pushing a `v<version>` tag (e.g. `v0.1.0`) makes the workflow upload the signed APK and its sha256 to
+  Releases. The repository needs the same secrets as DroidServer: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. The key must be DroidServer's; DroidServer will not connect to a Runner
+  signed with another key.
+
+## License
+
+GPLv3, see [LICENSE](LICENSE).
+
+---
+
+**In short, the solution:** if you want automatic SMS and accept installing an app from outside Play, install Runner:
+[APK of the latest release](https://github.com/kasimtmc/droidserver-runner/releases/latest).

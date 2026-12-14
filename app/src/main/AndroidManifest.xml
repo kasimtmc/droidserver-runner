@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Otomatik SMS: DroidServer'ın giriş kodları, uyarıları ve otomasyonları için. Play'deki DroidServer bu izni istemez. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Yalnızca "Güncellemeleri denetle" (GitHub'daki son sürüm). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <queries>
+        <package android:name="com.plyg.droidserver" />
+        <package android:name="com.plyg.droidserver.debug" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_runner"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- DroidServer buraya bağlanır. Dışa açık ama her çağrıda arayanın imzası denetlenir (RunnerService). -->
+        <service android:name=".RunnerService" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.plyg.droidserver.runner.CONNECT" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="version">Sürüm %1$s</string>
+    <string name="intro">Play sürümünün yapamadığı işleri DroidServer için yapar: SMS\'i otomatik gönderir. Container\'lar sonra gelecek. Runner yalnızca aynı anahtarla imzalanmış DroidServer\'la çalışır.</string>
+    <string name="ds_missing">Bu telefonda DroidServer kurulu değil.</string>
+    <string name="ds_ok">%1$s: bağlı (imza eşleşiyor)</string>
+    <string name="ds_foreign">%1$s: başka bir anahtarla imzalanmış, bağlanamaz</string>
+    <string name="section_sms">Otomatik SMS</string>
+    <string name="sms_granted">SMS izni verildi. DroidServer giriş kodlarını, uyarıları ve otomasyon mesajlarını Runner üzerinden gönderir.</string>
+    <string name="sms_missing">SMS izni henüz verilmedi.</string>
+    <string name="sms_grant">SMS iznini ver</string>
+    <string name="sms_restricted">İzin penceresi açılmadıysa ya da izin soluk görünüyorsa: Android, Play dışından kurulan uygulamaların hassas izinlerini kısıtlar. Ayarlar → Uygulamalar → DroidServer Runner → ⋮ → Kısıtlı ayarlara izin ver\'i açın, sonra SMS iznini verin. Android\'in Gelişmiş Koruma kipi açıkken Play dışından uygulama hiç kurulamaz.</string>
+    <string name="open_settings">Uygulama ayarlarını aç</string>
+    <string name="sent_none">Henüz SMS gönderilmedi.</string>
+    <string name="sent_count">%1$d SMS gönderildi; son: %2$s</string>
+    <string name="last_error">Son hata: %1$s</string>
+    <string name="sms_note">Sınırlar, denetim kaydı ve kimin gönderebileceği DroidServer\'da yönetilir. Runner numaraları ve mesaj metinlerini saklamaz.</string>
+    <string name="section_update">Güncellemeler</string>
+    <string name="update_check">Güncellemeleri denetle</string>
+    <string name="update_checking">Denetleniyor…</string>
+    <string name="update_none">En son sürümü kullanıyorsunuz.</string>
+    <string name="update_available">Yeni sürüm: %1$s</string>
+    <string name="update_failed">Denetlenemedi: %1$s</string>
+    <string name="update_open">Sürüm sayfasını aç</string>
+    <string name="open_repo">GitHub\'da Runner</string>
+    <string name="err_no_telephony">Bu cihaz SMS gönderemiyor</string>
+    <string name="err_no_permission">DroidServer Runner\'ın SMS izni yok (Runner\'ı açıp izni verin)</string>
+    <string name="err_empty">Numara ya da mesaj boş</string>
+    <string name="err_untrusted">%1$s DroidServer\'ın anahtarıyla imzalanmamış</string>
+</resources>
