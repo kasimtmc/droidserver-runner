@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="version">Sürüm %1$s</string>
-    <string name="intro">Play sürümünün yapamadığı işleri DroidServer için yapar: SMS\'i otomatik gönderir. Container\'lar sonra gelecek. Runner yalnızca aynı anahtarla imzalanmış DroidServer\'la çalışır.</string>
+    <string name="intro">DroidServer için Play kurallarının izin vermediği işleri yapar: SMS\'i otomatik gönderir, Docker container\'larını çalıştırır. DroidServer\'ın Play ve GitHub sürümleri bu işler için Runner\'ı kullanır. Runner yalnızca aynı anahtarla imzalanmış DroidServer\'la çalışır.</string>
     <string name="ds_missing">Bu telefonda DroidServer kurulu değil.</string>
     <string name="ds_ok">%1$s: bağlı (imza eşleşiyor)</string>
     <string name="ds_foreign">%1$s: başka bir anahtarla imzalanmış, bağlanamaz</string>

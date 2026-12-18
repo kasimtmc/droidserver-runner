@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">DroidServer Runner</string>
     <string name="version">Version %1$s</string>
-    <string name="intro">Does for DroidServer what the Play version may not do: sends SMS automatically. Containers will follow. Runner only works with DroidServer signed with the same key.</string>
+    <string name="intro">Does for DroidServer the jobs Play rules do not allow: sends SMS automatically and runs Docker containers. Both the Play and GitHub versions of DroidServer use Runner for these. Runner only works with DroidServer signed with the same key.</string>
     <string name="section_droidserver" translatable="false">DroidServer</string>
     <string name="ds_missing">DroidServer is not installed on this phone.</string>
     <string name="ds_ok">%1$s: connected (signature matches)</string>
