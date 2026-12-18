@@ -1,7 +1,7 @@
 import javax.inject.Inject
 
 // Sürüm: `-PappVersion=1.2.3` (yayın iş akışı etiketten verir); versionCode DroidServer'daki gibi türetilir.
-val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.2.0"
+val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.3.0"
 
 fun versionCodeOf(version: String): Int {
     val m = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z]*\.?(\d+)?)?$""").matchEntire(version)
@@ -89,6 +89,9 @@ android {
     }
 
     buildTypes {
+        // Debug, gerçek Runner'ın yanına ayrı uygulama olarak kurulur; debug DroidServer buna bağlanır (ikisi de debug
+        // anahtarıyla imzalı).
+        debug { applicationIdSuffix = ".debug" }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
