@@ -48,6 +48,9 @@ README (Your own apps → Container) for details.
   started. While they run, the notification shows "N containers running".
 - **Limitations.** PRoot traces system calls, so it is slow. Images that need root or kernel features (systemd,
   iptables, FUSE) don't work. arm64 phones only; on other phones Runner is used for SMS only.
+- **Music and video folders.** A music or video folder from DroidServer can be mounted into a container as a read-only
+  volume (e.g. a media tool reads the library). Runner needs permission to read media for this: open Runner and tap
+  **Grant media permission**. Runner mounts only the folder DroidServer gives it and touches no other files.
 - **Data.** Images, root directories and volumes are kept in Runner's own folder. Deleting the app in DroidServer deletes
   its root directory and volumes too. Uninstalling Runner deletes all of them.
 

@@ -25,14 +25,17 @@ object Runner {
 
     fun smsPermission(context: Context) = context.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
 
+    /** Telefondaki medya klasörlerini (DroidServer'ın müzik ve video klasörleri) okuma izni. */
+    fun mediaPermission(context: Context) = context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
     fun telephony(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
     fun info(context: Context): JSONObject = JSONObject()
         .put("protocol", PROTOCOL)
         .put("version", BuildConfig.VERSION_NAME)
-        .put("capabilities", JSONArray().put("sms").apply { if (containers(context)) put("container") })
+        .put("capabilities", JSONArray().put("sms").apply { if (containers(context)) put("container").put("media") })
         .put("sms", JSONObject().put("permission", smsPermission(context)).put("telephony", telephony(context)))
-        .put("container", JSONObject().put("supported", containers(context)).put("running", Engine.get(context).activeCount()))
+        .put("container", JSONObject().put("supported", containers(context)).put("running", Engine.get(context).activeCount()).put("media", mediaPermission(context)))
 
     /** Container çalıştırıcısı (PRoot) yalnızca arm64 için derlenir. */
     /** PRoot yalnızca arm64 için var; APK başka ABI ile kurulduysa (örn. x86 emülatör) dosya da yoktur. */

@@ -49,6 +49,9 @@ DroidServer'ın README'sinde (Kendi uygulamalarınız → Container).
   iptables, FUSE) çalışmaz. Yalnızca arm64 telefonlarda; diğerlerinde Runner yalnızca SMS için kullanılır.
 - **Veri.** İmajlar, kök dizinler ve birimler Runner'ın kendi klasöründedir. Uygulama DroidServer'da silinince kök dizini
   ve birimleri de silinir. Runner kaldırılırsa hepsi silinir.
+- **Müzik ve video klasörleri.** DroidServer'daki müzik ya da video klasörü container'a salt okunur birim olarak
+  bağlanabilir (örn. bir medya aracı kitaplığı okur). Bunun için Runner'ın medya okuma izni gerekir: Runner'ı açıp
+  **Medya izni ver**'e basın. Runner yalnızca DroidServer'ın verdiği klasörü bağlar; başka dosyalara dokunmaz.
 
 ## Kurulum
 

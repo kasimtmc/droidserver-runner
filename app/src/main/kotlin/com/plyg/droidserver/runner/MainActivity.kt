@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         var update by remember { mutableStateOf<String?>(null) }
         var updateUrl by remember { mutableStateOf<String?>(null) }
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked = true; tick++ }
+        val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
 
         val granted = remember(tick) { Runner.smsPermission(this) }
         val clients = remember(tick) { clients() }
@@ -120,6 +121,15 @@ class MainActivity : ComponentActivity() {
                 )
                 remember(tick) { Runner.Stats.error(this@MainActivity) }?.let { Text(stringResource(R.string.last_error, it), style = MaterialTheme.typography.bodySmall) }
                 Text(stringResource(R.string.sms_note), style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (Runner.containers(this@MainActivity)) Section(stringResource(R.string.section_media)) {
+                val media = remember(tick) { Runner.mediaPermission(this@MainActivity) }
+                if (media) Text(stringResource(R.string.media_granted))
+                else {
+                    Text(stringResource(R.string.media_missing))
+                    Button(onClick = { mediaLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE) }) { Text(stringResource(R.string.media_grant)) }
+                }
             }
 
             Section(stringResource(R.string.section_update)) {

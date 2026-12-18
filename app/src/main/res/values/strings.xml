@@ -35,4 +35,10 @@
         <item quantity="one">%d container running</item>
         <item quantity="other">%d containers running</item>
     </plurals>
+    <string name="section_media">Music and video folders</string>
+    <string name="media_granted">Permission granted. DroidServer can mount its music and video folders read-only into containers.</string>
+    <string name="media_missing">To mount DroidServer\'s music and video folders into containers, Runner needs permission to read media.</string>
+    <string name="media_grant">Grant media permission</string>
+    <string name="err_no_media">DroidServer Runner has no media permission (open Runner and grant it)</string>
+    <string name="err_media_unreadable">Media folder cannot be read: %1$s</string>
 </resources>

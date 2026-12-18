@@ -33,4 +33,10 @@
         <item quantity="one">%d container çalışıyor</item>
         <item quantity="other">%d container çalışıyor</item>
     </plurals>
+    <string name="section_media">Müzik ve video klasörleri</string>
+    <string name="media_granted">İzin verildi. DroidServer müzik ve video klasörlerini container\'lara salt okunur bağlayabilir.</string>
+    <string name="media_missing">DroidServer\'ın müzik ve video klasörlerini container\'lara bağlamak için Runner\'ın medyayı okuma izni gerekir.</string>
+    <string name="media_grant">Medya izni ver</string>
+    <string name="err_no_media">DroidServer Runner\'ın medya izni yok (Runner\'ı açıp izin verin)</string>
+    <string name="err_media_unreadable">Medya klasörü okunamıyor: %1$s</string>
 </resources>

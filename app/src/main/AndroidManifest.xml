@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Container'lara telefonun DNS sunucularını vermek için. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- DroidServer'ın müzik ve video klasörünü container'a salt okunur bağlamak için (hedef 28: Android 13+ bunu
+         müzik, video ve fotoğraf iznine çevirir). Yalnızca kullanıcı Runner ekranından izin verince. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <!-- Container çalışırken Runner'ın kapatılmaması için. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />

@@ -7,6 +7,8 @@ import android.os.IBinder
 import android.system.Os
 import android.system.OsConstants
 import com.plyg.droidserver.runner.BuildConfig
+import com.plyg.droidserver.runner.R
+import com.plyg.droidserver.runner.Runner
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -224,7 +226,13 @@ class Engine private constructor(private val context: Context) {
                 require(Regex("^[a-z][a-z0-9-]{0,31}$").matches(name)) { "geçersiz birim adı: $name" }
                 val mount = v.getString("mount")
                 require(mount.startsWith("/") && ".." !in mount.split('/') && ':' !in mount) { "geçersiz bağlama yolu: $mount" }
-                val dir = File(volumes, "$key/$name").apply { mkdirs() }
+                // DroidServer 33.1: "host" verilmişse telefondaki medya klasörü (salt okunur; izin yalnızca okumaya yeter).
+                val host = v.optString("host").takeIf { it.isNotEmpty() }
+                val dir = if (host == null) File(volumes, "$key/$name").apply { mkdirs() } else {
+                    require((host.startsWith("/storage/") || host.startsWith("/sdcard/")) && ".." !in host.split('/') && ':' !in host) { "geçersiz medya klasörü: $host" }
+                    if (!Runner.mediaPermission(context)) throw IOException(context.getString(R.string.err_no_media))
+                    File(host).also { if (it.list() == null) throw IOException(context.getString(R.string.err_media_unreadable, host)) }
+                }
                 command += listOf("-b", "${dir.path}:$mount")
             }
         }
