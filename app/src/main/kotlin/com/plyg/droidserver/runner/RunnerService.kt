@@ -29,6 +29,7 @@ class RunnerService : Service() {
                 when (op) {
                     "pull" -> engine.pull(a.getString("image"), a.optLong("after"))
                     "run" -> engine.run(a, owner)
+                    "shell" -> engine.run(a, owner, shell = true)
                     "read" -> engine.read(a.getString("run"), a.optLong("after"))
                     "write" -> JSONObject().also { engine.write(a.getString("run"), a.getString("line")) }
                     "signal" -> JSONObject().also { engine.signal(a.getString("run"), a.optString("sig", "TERM")) }

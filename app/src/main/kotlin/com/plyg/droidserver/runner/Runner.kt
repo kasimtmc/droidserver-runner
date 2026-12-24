@@ -33,7 +33,7 @@ object Runner {
     fun info(context: Context): JSONObject = JSONObject()
         .put("protocol", PROTOCOL)
         .put("version", BuildConfig.VERSION_NAME)
-        .put("capabilities", JSONArray().put("sms").apply { if (containers(context)) put("container").put("media") })
+        .put("capabilities", JSONArray().put("sms").apply { if (containers(context)) put("container").put("media").put("shell") })
         .put("sms", JSONObject().put("permission", smsPermission(context)).put("telephony", telephony(context)))
         .put("container", JSONObject().put("supported", containers(context)).put("running", Engine.get(context).activeCount()).put("media", mediaPermission(context)))
 

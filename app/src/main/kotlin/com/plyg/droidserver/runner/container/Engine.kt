@@ -170,20 +170,25 @@ class Engine private constructor(private val context: Context) {
     /**
      * Container'ı başlatır. Aynı uygulamanın ([app]) çalışan bir kopyası varsa önce o durdurulur. [owner] ölürse
      * (DroidServer kapandı) container da durdurulur.
+     *
+     * [shell] (DroidServer 37.3, terminal): container'ın kök dizininde, aynı ortam ve birimlerle `/bin/sh` açılır; girdisi
+     * satır satır ([write]), çıktısı [read] ile okunur (terminal yok: tam ekran programlar çalışmaz). Çalışan kopyaya
+     * dokunulmaz, kök dizin yeniden kurulmaz; container yeniden başlarken kabuk da durdurulur.
      */
-    fun run(args: JSONObject, owner: IBinder?): JSONObject {
+    fun run(args: JSONObject, owner: IBinder?, shell: Boolean = false): JSONObject {
         val app = args.getString("app")
         require(Regex("^[a-z0-9][a-z0-9:._-]{0,63}$").matches(app)) { "geçersiz uygulama kimliği" }
         val ref = ImageRef.parse(args.getString("image"))
         val m = meta(ref) ?: throw IOException("$ref çekilmemiş")
-        runs.values.filter { it.app == app && it.exitCode == null }.forEach { stop(it, 10) }
+        if (!shell) runs.values.filter { it.app == app && it.exitCode == null }.forEach { stop(it, 10) }
 
         val key = app.replace(':', '_')
         val rootDir = File(roots, key)
         val rootfs = File(rootDir, "rootfs")
         val marker = File(rootDir, "image")
         val log = Log()
-        if (!rootfs.isDirectory || marker.takeIf { it.isFile }?.readText() != m.getString("config")) {
+        if (shell && (!rootfs.isDirectory || !marker.isFile)) throw IOException("container hazır değil; önce uygulamayı başlatın")
+        if (!shell && (!rootfs.isDirectory || marker.takeIf { it.isFile }?.readText() != m.getString("config"))) {
             log.add("kök dizin hazırlanıyor ($ref)")
             if (rootDir.exists()) Layers.deleteTree(rootDir)
             rootfs.mkdirs()
@@ -213,7 +218,9 @@ class Engine private constructor(private val context: Context) {
 
         val entrypoint = m.optJSONArray("entrypoint").strings()
         val cmd = args.optJSONArray("cmd")?.strings()?.takeIf { it.isNotEmpty() } ?: m.optJSONArray("cmd").strings()
-        val argv = entrypoint + cmd
+        // /bin/sh çoğunlukla busybox'a mutlak bağlantı: telefonda karşılığı yok, bağlantının kendisine bakılır.
+        if (shell && runCatching { Os.lstat(File(rootfs, "bin/sh").path) }.isFailure) throw IOException("imajda /bin/sh yok; kabuk açılamaz")
+        val argv = if (shell) listOf("/bin/sh") else entrypoint + cmd
         if (argv.isEmpty()) throw IOException("imajın başlatma komutu yok; komut verin")
 
         val command = mutableListOf(File(libDir, "libproot.so").path, "--kill-on-exit", "--ds-net", "--link2symlink", "--sysvipc", "-L")
@@ -246,7 +253,7 @@ class Engine private constructor(private val context: Context) {
         pb.environment()["PROOT_LOADER"] = File(libDir, "libproot-loader.so").path
         pb.environment()["PROOT_LOADER_32"] = File(libDir, "libproot-loader32.so").path
         pb.environment()["PROOT_TMP_DIR"] = tmp.path
-        args.optJSONArray("ports")?.let { a ->
+        if (!shell) args.optJSONArray("ports")?.let { a ->
             pb.environment()["DS_PORT_MAP"] = (0 until a.length()).joinToString(",") { a.getJSONObject(it).let { p -> "${p.getInt("container")}:${p.getInt("host")}" } }
         }
         log.add("başlatılıyor: ${argv.joinToString(" ")}")

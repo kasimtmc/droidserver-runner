@@ -22,6 +22,7 @@ class DebugReceiver : BroadcastReceiver() {
                 when (op) {
                     "pull" -> engine.pull(args.getString("image"), args.optLong("after"))
                     "run" -> engine.run(args, null)
+                    "shell" -> engine.run(args, null, shell = true)
                     "read" -> engine.read(args.getString("run"), args.optLong("after"))
                     "write" -> JSONObject().also { engine.write(args.getString("run"), args.getString("line")) }
                     "signal" -> JSONObject().also { engine.signal(args.getString("run"), args.optString("sig", "TERM")) }
