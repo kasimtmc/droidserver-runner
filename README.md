@@ -45,6 +45,9 @@ DroidServer'ın README'sinde (Kendi uygulamalarınız → Container).
   DroidServer üzerinden ulaşılır. İnternet ve DNS çalışır.
 - **Yaşam süresi.** Container'ları DroidServer başlatır ve durdurur; DroidServer kapanırsa ya da çökerse Runner başlattığı
   container'ları durdurur. Çalışırken bildirimde "N container çalışıyor" görünür.
+- **Terminal.** DroidServer'daki Terminal düğmesi çalışan container'ın içinde, aynı ortam ve birimlerle bir kabuk (`sh`)
+  açar: komutlar satır satır gider, çıktısı DroidServer'da görünür. Gerçek bir terminal değildir; tam ekran programlar
+  (vi, top) ve girdi bekleyen komutlar çalışmaz. İmajda `/bin/sh` olmalı.
 - **Kısıtlar.** PRoot sistem çağrılarını izlediği için yavaştır. Root ya da çekirdek özelliği isteyen imajlar (systemd,
   iptables, FUSE) çalışmaz. Yalnızca arm64 telefonlarda; diğerlerinde Runner yalnızca SMS için kullanılır.
 - **Veri.** İmajlar, kök dizinler ve birimler Runner'ın kendi klasöründedir. Uygulama DroidServer'da silinince kök dizini

@@ -46,6 +46,9 @@ README (Your own apps → Container) for details.
   network and is reachable only through DroidServer. Internet and DNS work.
 - **Lifetime.** DroidServer starts and stops containers; if DroidServer exits or crashes, Runner stops the containers it
   started. While they run, the notification shows "N containers running".
+- **Terminal.** The Terminal button in DroidServer opens a shell (`sh`) inside a running container, with the same
+  environment and volumes: commands go line by line and their output shows up in DroidServer. It is not a real
+  terminal; full-screen programs (vi, top) and commands that wait for input don't work. The image needs `/bin/sh`.
 - **Limitations.** PRoot traces system calls, so it is slow. Images that need root or kernel features (systemd,
   iptables, FUSE) don't work. arm64 phones only; on other phones Runner is used for SMS only.
 - **Music and video folders.** A music or video folder from DroidServer can be mounted into a container as a read-only
