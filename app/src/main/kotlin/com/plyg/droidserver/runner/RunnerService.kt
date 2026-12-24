@@ -22,14 +22,16 @@ class RunnerService : Service() {
 
         override fun container(op: String, args: String, owner: IBinder?): String {
             verify()
+            val uid = Binder.getCallingUid()
             return try {
                 if (!Runner.containers(this@RunnerService)) throw IllegalStateException(getString(R.string.err_abi))
                 val a = JSONObject(args.ifEmpty { "{}" })
                 val engine = Engine.get(this@RunnerService)
+                engine.touch(uid)
                 when (op) {
                     "pull" -> engine.pull(a.getString("image"), a.optLong("after"))
-                    "run" -> engine.run(a, owner)
-                    "shell" -> engine.run(a, owner, shell = true)
+                    "run" -> engine.run(a, owner, uid)
+                    "shell" -> engine.run(a, owner, uid, shell = true)
                     "read" -> engine.read(a.getString("run"), a.optLong("after"))
                     "write" -> JSONObject().also { engine.write(a.getString("run"), a.getString("line")) }
                     "signal" -> JSONObject().also { engine.signal(a.getString("run"), a.optString("sig", "TERM")) }

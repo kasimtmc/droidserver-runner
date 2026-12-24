@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.IBinder
+import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import com.plyg.droidserver.runner.BuildConfig
@@ -37,6 +38,37 @@ class Engine private constructor(private val context: Context) {
 
     private val pulls = ConcurrentHashMap<String, Job>()
     private val runs = ConcurrentHashMap<String, Run>()
+
+    /**
+     * Uygulama (uid) başına son çağrı zamanı ([SystemClock.uptimeMillis]: telefonun uykusu sayılmaz). DroidServer
+     * çalışan her container'ın çıktısını sürekli okur; [SILENCE_MS] boyunca hiç çağrı gelmezse o uygulamanın
+     * container'ları durdurulur (37.1: DroidServer donduysa ya da container'ı unuttuysa). Ölmesi [run]'daki
+     * `linkToDeath` ile ayrıca yakalanır.
+     */
+    private val lastContact = ConcurrentHashMap<Int, Long>()
+
+    init {
+        Thread({
+            while (true) {
+                Thread.sleep(WATCH_MS)
+                runCatching { stopSilent() }
+            }
+        }, "runner-watchdog").apply { isDaemon = true }.start()
+    }
+
+    /** [uid]'den çağrı geldi. */
+    fun touch(uid: Int) {
+        lastContact[uid] = SystemClock.uptimeMillis()
+    }
+
+    private fun stopSilent() {
+        val now = SystemClock.uptimeMillis()
+        runs.values.filter { it.exitCode == null && now - (lastContact[it.uid] ?: 0L) > SILENCE_MS }.forEach { run ->
+            run.log.add("DroidServer'dan ${SILENCE_MS / 1000} sn haber alınamadı; container durduruluyor")
+            Thread({ stop(run, 10) }, "silent-${run.app}").start()
+            lastContact[run.uid] = now // aynı container için her turda yeni durdurma başlatılmasın
+        }
+    }
 
     /** Çalışan container sayısı değişince (ön plan hizmeti için). */
     @Volatile
@@ -156,7 +188,7 @@ class Engine private constructor(private val context: Context) {
 
     // ---------- Çalıştırma ----------
 
-    inner class Run(val id: String, val app: String, val process: Process, val pid: Int) {
+    inner class Run(val id: String, val app: String, val process: Process, val pid: Int, val uid: Int) {
         val log = Log()
         @Volatile var exitCode: Int? = null
 
@@ -175,7 +207,7 @@ class Engine private constructor(private val context: Context) {
      * satır satır ([write]), çıktısı [read] ile okunur (terminal yok: tam ekran programlar çalışmaz). Çalışan kopyaya
      * dokunulmaz, kök dizin yeniden kurulmaz; container yeniden başlarken kabuk da durdurulur.
      */
-    fun run(args: JSONObject, owner: IBinder?, shell: Boolean = false): JSONObject {
+    fun run(args: JSONObject, owner: IBinder?, uid: Int, shell: Boolean = false): JSONObject {
         val app = args.getString("app")
         require(Regex("^[a-z0-9][a-z0-9:._-]{0,63}$").matches(app)) { "geçersiz uygulama kimliği" }
         val ref = ImageRef.parse(args.getString("image"))
@@ -258,7 +290,7 @@ class Engine private constructor(private val context: Context) {
         }
         log.add("başlatılıyor: ${argv.joinToString(" ")}")
         val process = pb.start()
-        val run = Run(UUID.randomUUID().toString(), app, process, pidOf(process))
+        val run = Run(UUID.randomUUID().toString(), app, process, pidOf(process), uid)
         log.since(0).first.forEach(run.log::add)
         runs[run.id] = run
         owner?.let { b -> runCatching { b.linkToDeath({ stop(run, 10) }, 0) } }
@@ -403,6 +435,8 @@ class Engine private constructor(private val context: Context) {
 
     companion object {
         private const val MAX_LINES = 2000
+        private const val SILENCE_MS = 60_000L
+        private const val WATCH_MS = 15_000L
 
         // Yalnızca uygulama context'i tutulur (get()), sızıntı yok.
         @SuppressLint("StaticFieldLeak")
