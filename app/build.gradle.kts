@@ -1,7 +1,7 @@
 import javax.inject.Inject
 
 // Sürüm: `-PappVersion=1.2.3` (yayın iş akışı etiketten verir); versionCode DroidServer'daki gibi türetilir.
-val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.3.1"
+val appVersion: String = providers.gradleProperty("appVersion").orNull ?: "0.3.2"
 
 fun versionCodeOf(version: String): Int {
     val m = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z]*\.?(\d+)?)?$""").matchEntire(version)
