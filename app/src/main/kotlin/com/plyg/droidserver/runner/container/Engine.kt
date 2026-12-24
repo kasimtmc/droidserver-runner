@@ -288,6 +288,10 @@ class Engine private constructor(private val context: Context) {
         if (!shell) args.optJSONArray("ports")?.let { a ->
             pb.environment()["DS_PORT_MAP"] = (0 until a.length()).joinToString(",") { a.getJSONObject(it).let { p -> "${p.getInt("container")}:${p.getInt("host")}" } }
         }
+        // DroidServer 30.5: yerel döngüde bağlanılabilecek portlar (yoksa süzme yok: eski DroidServer).
+        args.optJSONArray("allowPorts")?.let { a ->
+            pb.environment()["DS_ALLOW_PORTS"] = (0 until a.length()).map { a.getInt(it) }.filter { it in 1..65535 }.joinToString(",")
+        }
         log.add("başlatılıyor: ${argv.joinToString(" ")}")
         val process = pb.start()
         val run = Run(UUID.randomUUID().toString(), app, process, pidOf(process), uid)

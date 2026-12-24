@@ -43,9 +43,14 @@ README (Your own apps → Container) for details.
   sha256; when layers are unpacked, entries that write outside the root directory, setuid bits and device files are not
   applied.
 - **Network.** Every port the container listens on is rewritten to `127.0.0.1`: it can't open its own port on the local
-  network and is reachable only through DroidServer. Internet and DNS work.
+  network and is reachable only through DroidServer. Internet and DNS work. Inside the phone (`127.0.0.1`) it can only
+  connect to ports DroidServer allows: DroidServer itself, the container's own ports, the app it's bound to and (with
+  shared environment variables or its own database) components; others get "connection refused". So it can't reach
+  another service's internal port bypassing DroidServer's access control. Limits: UDP sent to `127.0.0.1` with
+  `sendmsg` isn't filtered; there's no such separation for non-container apps or other apps on the phone (not possible
+  on Android without root).
 - **Lifetime.** DroidServer starts and stops containers; if DroidServer exits or crashes, Runner stops the containers it
-  started. While they run, the notification shows "N containers running".
+  started. If DroidServer sends nothing for 60 s (e.g. it froze), its containers are stopped too. While they run, the notification shows "N containers running".
 - **Terminal.** The Terminal button in DroidServer opens a shell (`sh`) inside a running container, with the same
   environment and volumes: commands go line by line and their output shows up in DroidServer. It is not a real
   terminal; full-screen programs (vi, top) and commands that wait for input don't work. The image needs `/bin/sh`.

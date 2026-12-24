@@ -67,10 +67,10 @@ index b215af8..ca25d5d 100644
  #include <unistd.h>
 diff --git a/src/extension/ds_net/ds_net.c b/src/extension/ds_net/ds_net.c
 new file mode 100644
-index 0000000..5c4e6d5
+index 0000000..49ba498
 --- /dev/null
 +++ b/src/extension/ds_net/ds_net.c
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,288 @@
 +/* DroidServer Runner ağ eklentisi (--ds-net).
 + *
 + * Container süreçleri yalnızca DroidServer üzerinden, onun erişim denetiminden geçerek erişilebilir olmalı:
@@ -82,6 +82,12 @@ index 0000000..5c4e6d5
 + *    DroidServer'ın port eşlemesiyle zaten kullanılamaz.
 + *  - DS_PORT_MAP="80:18080,443:18443": container içindeki port (soldaki) telefondaki porta (sağdaki) çevrilir;
 + *    bind() ve yerel döngüye yapılan connect()/sendto() için. 1024 altı portlar root olmadan açılamadığı için gerekir.
++ *  - DS_ALLOW_PORTS="8090,5432" (DroidServer 30.5): verilmişse container yerel döngüde yalnız bu portlara ve kendi
++ *    süreçlerinin bind() ettiği portlara bağlanabilir (connect(), sendto()); diğerleri ECONNREFUSED alır. Böylece
++ *    başka bir servisin iç portuna (örn. kimlik doğrulamasız bir veritabanı) DroidServer'ın erişim denetimini atlayarak
++ *    ulaşamaz. Portlar eşlemeden (DS_PORT_MAP) sonraki telefondaki numaralardır. İnternete giden bağlantılar etkilenmez.
++ *    Sınır: sendmsg()/sendmmsg() ile yerel döngüye gönderilen UDP süzülmez; port 0'a bind edip dinleyen kendi
++ *    sunucusuna bağlanan süreç reddedilir (çekirdeğin verdiği port görülmez).
 + *
 + * Yalnızca socketcall kullanmayan mimariler (arm64, x86_64) için yazıldı. Lisans: GPL-2.0-or-later (PRoot gibi).
 + */
@@ -100,10 +106,59 @@ index 0000000..5c4e6d5
 +#include <errno.h>
 +
 +#define DS_MAX_PORTS 64
++#define DS_MAX_BOUND 256
 +
 +static int ds_port_count = 0;
 +static uint16_t ds_port_from[DS_MAX_PORTS];
 +static uint16_t ds_port_to[DS_MAX_PORTS];
++
++/* DS_ALLOW_PORTS verilmişse süzme açık; izinli portlar ve container'ın bind ettikleri (telefondaki numaralar). */
++static bool ds_filter = false;
++static int ds_allow_count = 0;
++static uint16_t ds_allow[DS_MAX_PORTS];
++static int ds_bound_count = 0;
++static uint16_t ds_bound[DS_MAX_BOUND];
++
++static void ds_parse_allow(void)
++{
++	const char *spec = getenv("DS_ALLOW_PORTS");
++	if (spec == NULL)
++		return;
++	ds_filter = true;
++	while (*spec != '\0' && ds_allow_count < DS_MAX_PORTS) {
++		char *end;
++		long port = strtol(spec, &end, 10);
++		if (end == spec)
++			return;
++		if (port > 0 && port < 65536)
++			ds_allow[ds_allow_count++] = (uint16_t) port;
++		if (*end != ',')
++			return;
++		spec = end + 1;
++	}
++}
++
++static bool ds_port_allowed(uint16_t net_port)
++{
++	uint16_t port = ntohs(net_port);
++	if (!ds_filter)
++		return true;
++	for (int i = 0; i < ds_allow_count; i++)
++		if (ds_allow[i] == port)
++			return true;
++	for (int i = 0; i < ds_bound_count; i++)
++		if (ds_bound[i] == port)
++			return true;
++	return false;
++}
++
++static void ds_remember_bound(uint16_t net_port)
++{
++	uint16_t port = ntohs(net_port);
++	if (port == 0 || ds_port_allowed(net_port) || ds_bound_count >= DS_MAX_BOUND)
++		return;
++	ds_bound[ds_bound_count++] = port;
++}
 +
 +static void ds_parse_port_map(void)
 +{
@@ -152,10 +207,13 @@ index 0000000..5c4e6d5
 +/* Bu tracee'nin son bind()'ında [::] -> ::ffff:127.0.0.1 yapıldı mı (EINVAL'de [::1] ile yeniden denemek için). */
 +struct ds_state {
 +	bool mapped_any;
++	/* Son bind()'ın (eşlenmiş) portu, ağ bayt sırasında: başarılı olursa izinlilere eklenir. */
++	uint16_t bind_port;
 +};
 +
-+/* addr_reg: sockaddr işaretçisinin, len_reg: uzunluğunun bulunduğu argüman. Döner: [::] v4 eşlemeli yapıldıysa true. */
-+static bool ds_rewrite(Tracee *tracee, Reg addr_reg, Reg len_reg, bool is_bind)
++/* addr_reg: sockaddr işaretçisinin, len_reg: uzunluğunun bulunduğu argüman. Döner: [::] v4 eşlemeli yapıldıysa true.
++ * *port: yazılan (eşlenmiş) port, ağ bayt sırasında; yerel döngü dışı ya da dokunulmayan adreste 0. */
++static bool ds_rewrite(Tracee *tracee, Reg addr_reg, Reg len_reg, bool is_bind, uint16_t *port)
 +{
 +	word_t address = peek_reg(tracee, CURRENT, addr_reg);
 +	word_t length = peek_reg(tracee, CURRENT, len_reg);
@@ -163,6 +221,7 @@ index 0000000..5c4e6d5
 +
 +	bool mapped_any = false;
 +
++	*port = 0;
 +	if (address == 0 || length < sizeof(sa_family_t) || length > sizeof(sa))
 +		return false;
 +	memset(&sa, 0, sizeof(sa));
@@ -181,6 +240,7 @@ index 0000000..5c4e6d5
 +			return false;
 +		}
 +		in->sin_port = ds_map_port(in->sin_port);
++		*port = in->sin_port;
 +		(void) write_data(tracee, address, in, sizeof(*in));
 +	} else if (sa.ss_family == AF_INET6 && length >= sizeof(struct sockaddr_in6)) {
 +		struct sockaddr_in6 *in6 = (struct sockaddr_in6 *) &sa;
@@ -207,6 +267,7 @@ index 0000000..5c4e6d5
 +			return false;
 +		}
 +		in6->sin6_port = ds_map_port(in6->sin6_port);
++		*port = in6->sin6_port;
 +		(void) write_data(tracee, address, in6, sizeof(*in6));
 +	}
 +	return mapped_any;
@@ -244,6 +305,8 @@ index 0000000..5c4e6d5
 +			return -1;
 +		if (ds_port_count == 0)
 +			ds_parse_port_map();
++		if (!ds_filter)
++			ds_parse_allow();
 +		return 0;
 +	}
 +
@@ -258,9 +321,13 @@ index 0000000..5c4e6d5
 +	case SYSCALL_EXIT_END: {
 +		Tracee *tracee = TRACEE(extension);
 +		struct ds_state *state = talloc_get_type_abort(extension->config, struct ds_state);
-+		if (get_sysnum(tracee, ORIGINAL) == PR_bind && state->mapped_any) {
-+			state->mapped_any = false;
-+			ds_retry_v6only(tracee);
++		if (get_sysnum(tracee, ORIGINAL) == PR_bind) {
++			if ((int) peek_reg(tracee, CURRENT, SYSARG_RESULT) == 0 && state->bind_port != 0)
++				ds_remember_bound(state->bind_port);
++			if (state->mapped_any) {
++				state->mapped_any = false;
++				ds_retry_v6only(tracee);
++			}
 +		}
 +		return 0;
 +	}
@@ -270,15 +337,19 @@ index 0000000..5c4e6d5
 +		switch (get_sysnum(tracee, ORIGINAL)) {
 +		case PR_bind: {
 +			struct ds_state *state = talloc_get_type_abort(extension->config, struct ds_state);
-+			state->mapped_any = ds_rewrite(tracee, SYSARG_2, SYSARG_3, true);
++			state->mapped_any = ds_rewrite(tracee, SYSARG_2, SYSARG_3, true, &state->bind_port);
 +			return 0;
 +		}
-+		case PR_connect:
-+			(void) ds_rewrite(tracee, SYSARG_2, SYSARG_3, false);
-+			return 0;
-+		case PR_sendto:
-+			(void) ds_rewrite(tracee, SYSARG_5, SYSARG_6, false);
-+			return 0;
++		case PR_connect: {
++			uint16_t port;
++			(void) ds_rewrite(tracee, SYSARG_2, SYSARG_3, false, &port);
++			return port == 0 || ds_port_allowed(port) ? 0 : -ECONNREFUSED;
++		}
++		case PR_sendto: {
++			uint16_t port;
++			(void) ds_rewrite(tracee, SYSARG_5, SYSARG_6, false, &port);
++			return port == 0 || ds_port_allowed(port) ? 0 : -ECONNREFUSED;
++		}
 +		default:
 +			return 0;
 +		}

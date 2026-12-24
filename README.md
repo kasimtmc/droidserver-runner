@@ -42,9 +42,14 @@ DroidServer'ın README'sinde (Kendi uygulamalarınız → Container).
 - **İndirme.** Herkese açık kayıt defterlerinden (Docker Hub, GHCR, Quay…), yalnızca arm64 imajları. Her katman sha256 ile
   doğrulanır; katmanlar açılırken kök dizinin dışına yazan, setuid ve aygıt dosyası girdileri uygulanmaz.
 - **Ağ.** Container'ın dinlediği her port `127.0.0.1`'e çevrilir: yerel ağa kendi portunu açamaz, dışarıya yalnızca
-  DroidServer üzerinden ulaşılır. İnternet ve DNS çalışır.
+  DroidServer üzerinden ulaşılır. İnternet ve DNS çalışır. Telefonun içinde (`127.0.0.1`) yalnızca DroidServer'ın
+  izin verdiği portlara bağlanabilir: DroidServer'ın kendisi, container'ın kendi portları, bağlı olduğu uygulama ve
+  (ortak ortam değişkenleri ya da kendi veritabanı varsa) bileşenler; diğerleri "bağlantı reddedildi" alır. Böylece
+  başka bir servisin iç portuna DroidServer'ın erişim denetimini atlayarak ulaşamaz. Sınırlar: `sendmsg` ile
+  `127.0.0.1`'e gönderilen UDP süzülmez; container olmayan uygulamalar ve telefondaki diğer uygulamalar için böyle bir
+  ayrım yoktur (Android'de root olmadan yapılamaz).
 - **Yaşam süresi.** Container'ları DroidServer başlatır ve durdurur; DroidServer kapanırsa ya da çökerse Runner başlattığı
-  container'ları durdurur. Çalışırken bildirimde "N container çalışıyor" görünür.
+  container'ları durdurur. DroidServer 60 sn hiç haber vermezse de (örn. donduysa) container'ları durdurulur. Çalışırken bildirimde "N container çalışıyor" görünür.
 - **Terminal.** DroidServer'daki Terminal düğmesi çalışan container'ın içinde, aynı ortam ve birimlerle bir kabuk (`sh`)
   açar: komutlar satır satır gider, çıktısı DroidServer'da görünür. Gerçek bir terminal değildir; tam ekran programlar
   (vi, top) ve girdi bekleyen komutlar çalışmaz. İmajda `/bin/sh` olmalı.
