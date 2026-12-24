@@ -276,11 +276,11 @@ class Engine private constructor(private val context: Context) {
         synchronized(run) { run.process.outputStream.run { write((line + "\n").toByteArray()); flush() } }
     }
 
-    /** TERM: container'ın ana sürecine SIGTERM (temiz kapanış); KILL: PRoot'u ve tüm container süreçlerini öldürür. */
+    /** TERM: container'ın ana sürecine SIGTERM (temiz kapanış); KILL: PRoot'u ve tüm container süreçlerini öldürür ([kill]). */
     fun signal(runId: String, sig: String) {
         val run = runs[runId] ?: return
         when (sig) {
-            "KILL" -> run.process.destroyForcibly()
+            "KILL" -> kill(run)
             else -> {
                 val children = childrenOf(run.pid)
                 if (children.isEmpty()) run.process.destroy()
@@ -292,8 +292,20 @@ class Engine private constructor(private val context: Context) {
     private fun stop(run: Run, graceSec: Long) {
         if (run.exitCode != null) return
         signal(run.id, "TERM")
-        if (!run.process.waitFor(graceSec, TimeUnit.SECONDS)) run.process.destroyForcibly()
+        if (!run.process.waitFor(graceSec, TimeUnit.SECONDS)) kill(run)
     }
+
+    /**
+     * Zorla durdurma. Android'de `Process.destroyForcibly()` yalnızca `destroy()`'u, o da SIGTERM'i gönderir; PRoot buna
+     * kapanmayabilir ve container çalışmaya devam eder. Ayrıca PRoot öldürülünce izlediği süreçler sahipsiz kalabilir:
+     * önce PRoot'un bütün alt ağacı toplanır, sonra hepsine SIGKILL gönderilir.
+     */
+    private fun kill(run: Run) {
+        if (run.exitCode != null || run.pid <= 0) return
+        (descendantsOf(run.pid) + run.pid).forEach { runCatching { Os.kill(it, OsConstants.SIGKILL) } }
+    }
+
+    private fun descendantsOf(pid: Int): List<Int> = childrenOf(pid).filter { it != pid }.flatMap { listOf(it) + descendantsOf(it) }
 
     /** Uygulama silindi: kök dizini ve birimleri silinir. */
     fun removeData(app: String) {
